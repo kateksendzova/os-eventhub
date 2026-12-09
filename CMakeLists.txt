@@ -15,5 +15,5 @@ target_link_libraries(broker PRIVATE ws2_32)
 
 # Далі команда додає свої цілі:
 # add_executable(client  src/client/main.cpp)   # Учасник 2
-# add_executable(archive src/archive/main.cpp)  # Учасник 3
+add_executable(archive src/archive/main.cpp src/archive/archive.cpp)
 # add_executable(loadtest src/loadtest/main.cpp) # Учасник 4
