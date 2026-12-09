@@ -33,6 +33,7 @@
 #include "../common/logger.hpp"
 #include "../common/protocol.hpp"
 #include "archive_link.hpp"
+#include "pipe_archive_link.hpp"
 
 #pragma comment(lib, "Ws2_32.lib")
 
@@ -398,6 +399,12 @@ int main(int argc, char** argv) {
 
     logger().init("journal.csv", "Broker");
 
+    PipeArchiveLink archive;
+    if (!archive.start()) {
+        std::cerr << "Archive start failed\n";
+        return 1;
+    }
+
     WSADATA wsa{};
     int rc = WSAStartup(MAKEWORD(2, 2), &wsa);
     if (rc != 0) {
@@ -429,7 +436,6 @@ int main(int argc, char** argv) {
     std::cout << "Broker PID " << GetCurrentProcessId() << " listening on 127.0.0.1:" << port << "\n";
     logger().log("-", "-", "START", "OK port=" + std::to_string(port));
 
-    StubArchive archive;  // TODO (Учасник 3): замінити на PipeArchiveLink
     Broker broker(archive);
     broker.run(ls, g_stop);
 

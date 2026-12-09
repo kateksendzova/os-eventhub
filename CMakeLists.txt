@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 # Broker (Учасник 1)
-add_executable(broker src/broker/main.cpp)
+add_executable(broker src/broker/main.cpp src/broker/pipe_archive_link.cpp)
 target_include_directories(broker PRIVATE src/common src/broker)
 target_link_libraries(broker PRIVATE ws2_32)
 
