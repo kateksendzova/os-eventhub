@@ -48,18 +48,36 @@ EVT;EVENT;<event_id>;<topic>;<value>
 `CONFLICT`, `BAD_STATE` (команда до HELLO, повторний HELLO), `DUPLICATE` (зайнятий client_id
 або повторний event_id), `HELPER_ERROR` (Archive не відповів/впав), `BUSY`.
 
-## Контракт broker ↔ Archive (ПРОПОЗИЦІЯ — погодити з Учасником 3)
+## Контракт broker ↔ Archive (погоджено, реалізує Учасник 3)
 
-Рядки через `\n`; broker пише в stdin Archive, читає зі stdout.
+Транспорт: два анонімні канали (`CreatePipe`). Broker запускає `archive.exe` з тієї ж папки
+(`CreateProcessW`, `STARTF_USESTDHANDLES`, `CREATE_NEW_PROCESS_GROUP`) до створення сокетів,
+тому Archive не успадковує сокети Broker. Кінці каналів, що лишаються в Broker, неуспадковувані;
+кінці дочірнього процесу Broker закриває одразу після `CreateProcessW`.
+
+Рядки ASCII, кінець `\n`, один запит — одна відповідь, один незавершений запит одночасно.
+Broker пише в stdin Archive, читає зі stdout; діагностика Archive — лише stderr.
 
 ```
-broker -> archive:  PUB;<event_id>;<topic>;<value>    archive -> broker:  ACK;<event_id>   |  ERR;DUPLICATE
 broker -> archive:  PROBE;<token>                     archive -> broker:  ACK;<token>
+broker -> archive:  PUB;<event_id>;<topic>;<value>    archive -> broker:  ACK;<event_id>
+                                                                          ERR;DUPLICATE
+                                                                          ERR;IO_ERROR
+інший рядок                                           archive -> broker:  ERR;BAD_REQUEST
 ```
 
-У коді Broker залежить лише від інтерфейсу `ArchiveLink` (`src/broker/archive_link.hpp`).
-Учасник 3 реалізує `PipeArchiveLink : ArchiveLink`; EOF / `ERROR_BROKEN_PIPE` / тайм-аут → `HelperError`
-(→ `ERR HELPER_ERROR`). Поки його немає, використовується `StubArchive`.
+У коді Broker залежить лише від інтерфейсу `ArchiveLink` (`src/broker/archive_link.hpp`);
+реалізація — `PipeArchiveLink` (`src/broker/pipe_archive_link.*`), процес — `src/archive`.
+
+* Archive записує подію в `events.csv` (`event_id,topic,value`) і робить flush ДО відправки ACK;
+  кожен `event_id` записується рівно один раз за сеанс.
+* Archive завершується з кодом 0, коли stdin повертає EOF / `ERROR_BROKEN_PIPE`.
+* Broker (`PipeArchiveLink`) чекає відповідь до 10 с. EOF, `ERROR_BROKEN_PIPE`, помилка `WriteFile`,
+  тайм-аут або неочікувана відповідь → `HelperError` → клієнту `ERR;HELPER_ERROR`.
+  Після цього всі наступні виклики Archive одразу повертають `HelperError`; автоматичного перезапуску немає.
+* Завершення Broker: закрити канал команд → Archive отримує EOF і виходить → `WaitForSingleObject`
+  (до 5 с) → `GetExitCodeProcess` → закрити `HANDLE`.
+* Журнал Broker: `ARCHIVE_START`, `ARCHIVE_DOWN`, `ARCHIVE_TIMEOUT`, `ARCHIVE_EXIT`.
 
 ## Правила синхронізації в Broker
 
