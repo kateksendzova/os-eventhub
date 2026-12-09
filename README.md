@@ -95,23 +95,55 @@ broker -> archive:  PUB;<event_id>;<topic>;<value>    archive -> broker:  ACK;<e
 ## Збирання
 
 Visual Studio 2022: *File → Open → Folder* на корінь репозиторію (є `CMakeLists.txt`), конфігурація Release.
-Або в «Developer Command Prompt»:
+Або в «x64 Native Tools Command Prompt for VS 2022»:
 
 ```
 cmake -S . -B build
 cmake --build build --config Release
 ```
 
+Збираються чотири програми: `broker`, `archive`, `client`, `loadtest`. `archive.exe` має лежати в одній папці з `broker.exe`
+(broker запускає його сам).
+
+Без CMake (лише компілятор MSVC), з кореня репозиторію:
+
+```
+mkdir build
+cl /nologo /std:c++17 /O2 /EHsc /utf-8 /I src\common /I src\broker src\broker\main.cpp src\broker\pipe_archive_link.cpp /Fo:build\ /Fe:build\broker.exe ws2_32.lib
+cl /nologo /std:c++17 /O2 /EHsc /utf-8 src\archive\main.cpp src\archive\archive.cpp /Fo:build\ /Fe:build\archive.exe
+cl /nologo /std:c++17 /O2 /EHsc /utf-8 /I src\common src\client\main.cpp /Fo:build\ /Fe:build\client.exe ws2_32.lib
+cl /nologo /std:c++17 /O2 /EHsc /utf-8 /I src\common src\loadtest\main.cpp /Fo:build\ /Fe:build\loadtest.exe ws2_32.lib psapi.lib
+```
+
+## Запуск
+
+```
+broker --port 50707
+client --port 50707 --id A
+client --port 50707 --id B
+client --port 50707 --id C
+```
+
+Команди клієнта: `SUB <topic>`, `UNSUB <topic>`, `PUB <id> <topic> <value>`, `STATS`, `PROBE <token>`, `QUIT`.
+Файли результатів у поточній папці: `events.csv` (Archive), `journal.csv` (журнал).
+
 ## Тести
 
-`tools/smoke_test.ps1 -Port 50707` — швидка перевірка контрольного сценарію без готового клієнта.
+Спочатку запустити `broker --port 50707`, потім:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1 -Port 50707
+powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1 -Port 50707 -Tests T6
+loadtest --port 50707
+```
+
+* T1–T5 — перший запуск; T6 запускається окремо (скрипт просить зупинити `archive.exe`: `Stop-Process -Name archive -Force`).
+* T7 — `loadtest` (N = 1, 5, 10 клієнтів по 50 PROBE), результат у `t7_results.csv`.
+* `tools/smoke_test.ps1 -Port 50707` — швидка перевірка контрольного сценарію.
 
 ## Розподіл модулів
 
 1. **Broker** (`src/broker`) — Учасник 1.
-2. **protocol + client** (`src/common/protocol.*`, `src/client`) — Учасник 2.
+2. **protocol + client** (`src/common/protocol.hpp`, `src/client`) — Учасник 2.
 3. **archive + міст** (`src/archive`, `PipeArchiveLink`) — Учасник 3.
-4. **logger + loadtest + метрики** (`src/common/logger.*`, `src/loadtest`, `tools`) — Учасник 4.
-
-`src/common/protocol.hpp` і `logger.hpp` зараз — тимчасові мінімальні версії, щоб Broker збирався
-вже сьогодні; власники замінюють їх своїми, зберігаючи імена функцій.
+4. **logger + loadtest + метрики** (`src/common/logger.hpp`, `src/common/os_metrics.hpp`, `src/loadtest`, `tools`) — Учасник 4.
