@@ -1,4 +1,4 @@
-# Автоматизований прогін інтеграційних тестів T1-T6 для EventHub (Варіант 1).
+﻿# Автоматизований прогін інтеграційних тестів T1-T6 для EventHub (Варіант 1).
 # Спочатку запусти broker.exe (у папці з archive.exe):
 #   .\build\Release\broker.exe --port 50707
 # Приклади запуску:
@@ -143,7 +143,7 @@ function Test-T2 {
                 $cnt = ($csvLines | Where-Object { $_ -like "$eid,*" }).Count
                 Assert-True ($cnt -eq 1) "У $EventsCsv подія $eid зустрічається $cnt раз(ів), очікувалось 1"
             }
-            Write-Host "  Перевірка $EventsCsv: E1..E4 записані рівно по 1 разу" -ForegroundColor Cyan
+            Write-Host "  Перевірка ${EventsCsv}: E1..E4 записані рівно по 1 разу" -ForegroundColor Cyan
         }
         Write-Host "  [PASS] T2" -ForegroundColor Green
     } finally {
