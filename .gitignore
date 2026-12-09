@@ -1,0 +1,9 @@
+build/
+out/
+.vs/
+*.exe
+*.obj
+*.pdb
+*.ilk
+journal.csv
+events.csv
